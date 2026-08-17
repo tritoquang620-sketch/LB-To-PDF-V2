@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>LOGBOOK to PDF</title>
+    
+    <!-- Libraries -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    
+    <style>
+        /* ==========================================================================
+           IOS APP STYLES (SCREEN)
+           ========================================================================== */
+        @media screen {
+            html, body {
+                height: 100%; height: 100dvh; margin: 0; padding: 0;
+                font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Helvetica, sans-serif;
+                background-color: #F2F2F7; color: #000;
+                overflow: hidden; /* Chặn cuộn trang tổng thể */
+                overscroll-behavior-y: none;
+                -webkit-font-smoothing: antialiased;
+                box-sizing: border-box;
+            }
+            
+            .main-content {
+                height: calc(100dvh - 85px); /* Trừ đi height của bottom bar */
+                overflow-y: auto;
+                -webkit-overflow-scrolling: touch;
+                padding: 20px; padding-top: env(safe-area-inset-top);
+                box-sizing: border-box;
+            }
+            
+            .app-container { max-width: 600px; margin: 0 auto; }
+            .app-header { font-size: 32px; font-weight: 800; letter-spacing: 0.5px; margin-bottom: 24px; text-align: center; color: #000; }
+
+            .tab-content { display: none; animation: fadeIn 0.3s ease; }
+            .tab-content.active { display: block; }
+            @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+            .card-group { background: #FFFFFF; border-radius: 12px; overflow: hidden; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+            .file-upload-row { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 0.5px solid #C6C6C8; position: relative; cursor: pointer; }
+            .file-upload-row:last-child { border-bottom: none; }
+            .file-upload-row:active { background-color: #E5E5EA; }
+
+            .row-title { font-size: 16px; font-weight: 600; display: flex; align-items: center; }
+            .row-status { font-size: 16px; color: #8E8E93; }
+            .row-status.ready { color: #34C759; font-weight: 600; }
+            input[type="file"] { position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+
+            .ios-button { background-color: #007AFF; color: #FFFFFF; border: none; border-radius: 12px; padding: 16px; font-size: 17px; font-weight: 600; width: 100%; cursor: pointer; transition: transform 0.1s; margin-bottom: 12px; }
+            .ios-button:active { transform: scale(0.98); opacity: 0.8; }
+            .ios-button:disabled { background-color: #E5E5EA; color: #8E8E93; cursor: not-allowed; transform: none; }
+            .ios-button.success { background-color: #34C759; }
+            .ios-button.danger { background-color: #FF3B30; padding: 8px 14px; font-size: 14px; width: auto; margin: 0; }
+            .ios-button.outline { background-color: transparent; color: #FF3B30; border: 2px solid #FF3B30; }
+
+            .signature { text-align: center; font-size: 12px; color: #8E8E93; margin-top: 20px; margin-bottom: 20px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; }
+
+            .input-group { padding: 16px 20px; display: flex; gap: 10px; flex-wrap: wrap; }
+            .ios-input { flex: 1; padding: 12px 16px; font-size: 16px; border: 1px solid #C6C6C8; border-radius: 8px; min-width: 100px; background-color: #FAFAFA; }
+            .ios-input:focus { outline: none; border-color: #007AFF; background-color: #FFF; }
+
+            /* Preview Table */
+            .preview-box { display: none; padding: 15px; border-top: 1px solid #C6C6C8; background: #fafafa; }
+            .preview-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+            .preview-table th { text-align: left; padding: 6px; background: #e5e5ea; border-bottom: 1px solid #ccc; }
+            .preview-table td { padding: 6px; border-bottom: 1px solid #eee; }
+
+            /* Bottom Tab Bar */
+            .ios-bottom-bar {
+                position: fixed; bottom: 0; left: 0; width: 100%; height: 85px;
+                background: rgba(250, 250, 250, 0.95); backdrop-filter: blur(10px);
+                border-top: 0.5px solid #C6C6C8; display: flex; justify-content: space-around;
+                padding-top: 10px; padding-bottom: env(safe-area-inset-bottom); z-index: 1000; box-sizing: border-box;
+            }
+            .tab-item { flex: 1; text-align: center; color: #8E8E93; font-size: 11px; font-weight: 500; cursor: pointer; }
+            .tab-item.active { color: #007AFF; }
+            .tab-icon { font-size: 24px; margin-bottom: 2px; }
+
+            /* Urgent Cards */
+            .urgent-card { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); border-left: 5px solid #007AFF; position: relative; transition: all 0.3s ease; }
+            .urgent-card.dimmed { opacity: 0.4; filter: grayscale(100%); border-left-color: #8E8E93; }
+            .urg-checkbox { position: absolute; top: 16px; right: 16px; }
+            .urg-checkbox input { transform: scale(1.6); cursor: pointer; accent-color: #34C759; }
+            .urg-header { display: flex; justify-content: space-between; padding-right: 35px; margin-bottom: 6px; }
+            .urg-part { font-size: 18px; font-weight: 800; color: #000; }
+            .urg-qty { font-size: 18px; font-weight: 800; color: #FF3B30; }
+            .urg-oldmat { font-size: 12px; font-weight: 700; color: #555; margin-bottom: 6px; }
+            .urg-desc { font-size: 12px; font-weight: 600; background: #F2F2F7; padding: 6px 8px; border-radius: 6px; margin-bottom: 8px; }
+            .urg-table { width: 100%; border-collapse: collapse; font-size: 12px; font-weight: 700; color: #000; }
+            .urg-table th { text-align: left; font-size: 10px; color: #8E8E93; border-bottom: 1px solid #E5E5EA; padding-bottom: 4px; }
+            .urg-table td { padding: 4px 0; border-bottom: 1px solid #F2F2F7; }
+
+            /* Style chung dùng khi in HTML2PDF */
+            .print-area-wrapper { display: none; }
+        }
+
+        /* ==========================================================================
+           PRINT STYLES - CHỈ ÁP DỤNG KHI IN / TẠO PDF (MỰC ĐEN - GRID ADAPTIVE)
+           ========================================================================== */
+        @media print {
+            body, html { background: #fff !important; margin: 0 !important; padding: 0 !important; height: auto !important; overflow: auto !important; }
+            .main-content, .ios-bottom-bar, .no-print { display: none !important; }
+            .print-area-wrapper { display: block !important; }
+        }
+
+        /* KHAI BÁO CSS DÀNH RIÊNG CHO BẢN IN PDF (Dùng chung cho cả window.print và html2pdf) */
+        .pdf-content { background: #fff; color: #000; font-family: sans-serif; }
+        .pdf-content .page { page-break-after: always; width: 100%; box-sizing: border-box; padding: 6mm; }
+        .pdf-content .header-title { text-align: center; font-size: 13pt; font-weight: bold; border-bottom: 2px solid #000; padding-bottom: 6px; margin-bottom: 8px; color: #000;}
+        
+        .pdf-content .grid-container-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; width: 100%; }
+        .pdf-content .grid-container-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; width: 100%; }
+        
+        .pdf-content .label-card { border: 1.5px solid #000; border-radius: 4px; padding: 6px 8px; background: #fff; page-break-inside: avoid; display: flex; flex-direction: column; box-sizing: border-box; }
+        
+        .pdf-content .grid-container-3 .label-card { padding: 4px 6px; }
+        .pdf-content .grid-container-3 .part-num { font-size: 11pt; }
+        .pdf-content .grid-container-3 .qty-val { font-size: 13pt; }
+        .pdf-content .grid-container-3 .desc-box { font-size: 7.5pt; padding: 2px 4px; }
+        .pdf-content .grid-container-3 .bins-table { font-size: 6.5pt; }
+        .pdf-content .grid-container-3 .old-mat { font-size: 7pt; }
+        
+        .pdf-content .po-line { font-size: 9pt; font-weight: bold; color: #000; border-bottom: 1px solid #000; padding-bottom: 2px; margin-bottom: 3px; }
+        .pdf-content .row-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 3px; }
+        
+        .pdf-content .part-info { display: flex; flex-direction: column; }
+        .pdf-content .part-num { font-size: 13pt; font-weight: bold; color: #000; }
+        .pdf-content .old-mat { font-size: 8pt; font-weight: bold; color: #000; margin-top: 2px; }
+        
+        .pdf-content .qty-val { font-size: 16pt; font-weight: bold; color: #000; white-space: nowrap; }
+        
+        .pdf-content .desc-box { font-size: 8pt; font-weight: bold; background-color: #f0f0f0; color: #000; padding: 3px 5px; margin-bottom: 4px; border-radius: 2px; border: 1px solid #ccc; white-space: normal; word-wrap: break-word; }
+        
+        .pdf-content .bins-section { border: 1px solid #000; background-color: #fff; padding: 3px 5px; border-radius: 2px; margin-top: auto; }
+        .pdf-content .bins-title { font-size: 5.5pt; font-weight: bold; color: #000; margin-bottom: 1px; text-transform: uppercase; }
+        
+        .pdf-content .bins-table { width: 100%; border-collapse: collapse; font-size: 8pt; font-weight: bold; color: #000; }
+        .pdf-content .bins-table th { text-align: left; font-size: 5.5pt; color: #000; border-bottom: 1px solid #000; padding-bottom: 1px; }
+        .pdf-content .bins-table td { padding: 1px 0; border-bottom: 1px solid #000; } /* Kẻ ngang đậm cho in */
+        .pdf-content .bins-table tr:last-child td { border-bottom: none; }
+        
+        .pdf-content .col-bin { width: 70%; }
+        .pdf-content .col-qty { width: 30%; text-align: right; }
+    </style>
+</head>
+<body>
+
+<div class="main-content">
+    <div class="app-container no-print">
+        <div class="app-header">LOGBOOK to PDF</div>
+        
+        <!-- ==============================================
+             TAB 1: SOẠN PO (In Lô Nhãn A4)
+             ============================================== -->
+        <div id="tab-po" class="tab-content active">
+            <div class="card-group">
+                <label class="file-upload-row">
+                    <span class="row-title">📋 Nạp File PO (Logbook)</span>
+                    <span class="row-status" id="statusPo">Trống</span>
+                    <input type="file" id="filePo" accept=".xlsx, .xls">
+                </label>
+                
+                <!-- Bảng Preview Mẫu -->
+                <div id="previewBox" class="preview-box">
+                    <div style="font-weight: 600; margin-bottom: 8px;">🔍 Xem Trước Dữ Liệu:</div>
+                    <table class="preview-table">
+                        <thead><tr><th>PO</th><th>Part</th><th>Qty</th></tr></thead>
+                        <tbody id="previewBody"></tbody>
+                    </table>
+                    <div style="display:flex; gap:10px; margin-top: 15px;">
+                        <button class="ios-button success" style="margin:0;" onclick="confirmProcessPO()">Xác Nhận & Tạo Nhãn</button>
+                        <button class="ios-button outline" style="margin:0;" onclick="cancelProcessPO()">Hủy</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="actionButtons" style="display:none; gap: 10px;">
+                <button class="ios-button success" onclick="window.print()">🖨 In Trực Tiếp</button>
+                <button class="ios-button" onclick="downloadPDF()">📥 Tải File PDF</button>
+            </div>
+            
+            <div class="signature">THIẾT KẾ ĐỘC QUYỀN BỞI GWANG JI 광 지</div>
+        </div>
+
+        <!-- ==============================================
+             TAB 2: SOẠN GẤP (Thủ công)
+             ============================================== -->
+        <div id="tab-urgent" class="tab-content">
+            <div class="card-group">
+                <div style="padding: 16px 20px; font-weight: 600; font-size: 17px; border-bottom: 0.5px solid #C6C6C8; background: #fafafa;">
+                    ⚡️ Nhập Mã Soạn Gấp
+                </div>
+                <div class="input-group">
+                    <input type="text" id="urgPart" class="ios-input" style="flex: 2;" placeholder="Nhập Part (VD: 29319)">
+                    <input type="number" id="urgQty" class="ios-input" style="flex: 1;" placeholder="SL">
+                    <button onclick="addUrgentItem()" class="ios-button success" style="width: auto; margin: 0;">Thêm</button>
+                </div>
+            </div>
+            
+            <div id="urgentListContainer"></div>
+            <div class="signature">THIẾT KẾ ĐỘC QUYỀN BỞI GWANG JI 광 지</div>
+        </div>
+
+        <!-- ==============================================
+             TAB 3: DỮ LIỆU TỒN KHO & OLD MAT NO
+             ============================================== -->
+        <div id="tab-data" class="tab-content">
+            <div class="card-group">
+                <label class="file-upload-row" id="rowInv">
+                    <span class="row-title">📄 Nạp File Tồn Kho Mới</span>
+                    <span class="row-status">Trống</span>
+                    <input type="file" id="fileInv" accept=".xlsx, .xls">
+                </label>
+                
+                <div class="file-upload-row" id="rowInvLoaded" style="display: none; background-color: #f0fff0;">
+                    <span class="row-title" style="color: #28a745; font-weight: 600;">✅ Tồn Kho Đang Lưu Trữ</span>
+                    <button id="btnResetInv" class="ios-button danger">Reset File</button>
+                </div>
+            </div>
+
+            <div class="card-group">
+                <div style="padding: 16px 20px; font-weight: 600; font-size: 17px; border-bottom: 0.5px solid #C6C6C8; background: #fafafa;">
+                    🛠 Cập Nhật Old Mat No
+                </div>
+                <div class="input-group">
+                    <input type="text" id="inputPart" class="ios-input" placeholder="Mã Part">
+                    <input type="text" id="inputOldMat" class="ios-input" placeholder="Old Mat No">
+                    <button id="btnSaveOldMat" class="ios-button" style="width: auto; margin: 0; padding: 12px 20px;">Lưu</button>
+                </div>
+                <div id="oldMatStatus" style="padding: 0 20px 16px; font-size: 14px; color: #34C759; display: none; font-weight: 600;"></div>
+            </div>
+            
+            <div class="signature">THIẾT KẾ ĐỘC QUYỀN BỞI GWANG JI 광 지</div>
+        </div>
+    </div>
+</div>
+
+<!-- BOTTOM TAB BAR -->
+<div class="ios-bottom-bar no-print">
+    <div class="tab-item active" onclick="switchTab('tab-po', this)">
+        <div class="tab-icon">📋</div>
+        <div>Soạn PO</div>
+    </div>
+    <div class="tab-item" onclick="switchTab('tab-urgent', this)">
+        <div class="tab-icon">⚡️</div>
+        <div>Soạn Gấp</div>
+    </div>
+    <div class="tab-item" onclick="switchTab('tab-data', this)">
+        <div class="tab-icon">⚙️</div>
+        <div>Dữ Liệu</div>
+    </div>
+</div>
+
+<!-- KHU VỰC ẨN CHỨA GIAO DIỆN IN & PDF -->
+<div class="print-area-wrapper" id="printAreaWrapper">
+    <div class="pdf-content" id="printContent"></div>
+</div>
+
+<script>
+// ==========================================
+// 1. BIẾN TOÀN CỤC & LOCAL STORAGE
+// ==========================================
+let invMap = JSON.parse(localStorage.getItem('gwangji_invMap'));
+let oldMatMap = JSON.parse(localStorage.getItem('gwangji_oldMatMap') || '{}');
+let poDataTemp = null; // Lưu tạm chờ Preview
+let urgentItems = [];
+
+// ==========================================
+// 2. LOGIC ĐIỀU HƯỚNG TABS
+// ==========================================
+function switchTab(tabId, el) {
+    document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab-item').forEach(t => t.classList.remove('active'));
+    document.getElementById(tabId).classList.add('active');
+    el.classList.add('active');
+}
+
+// ==========================================
+// 3. LOGIC TAB DỮ LIỆU
+// ==========================================
+function updateInvUI() {
+    if (invMap) {
+        document.getElementById('rowInv').style.display = 'none';
+        document.getElementById('rowInvLoaded').style.display = 'flex';
+    } else {
+        document.getElementById('rowInv').style.display = 'flex';
+        document.getElementById('rowInvLoaded').style.display = 'none';
+    }
+}
+updateInvUI(); 
+
+document.getElementById('btnResetInv').addEventListener('click', function() {
+    if(confirm("Xóa file tồn kho cũ? Tính năng gán vị trí sẽ ngưng đến khi nạp file mới.")) {
+        localStorage.removeItem('gwangji_invMap');
+        invMap = null;
+        document.getElementById('fileInv').value = ""; 
+        updateInvUI();
+    }
+});
+
+document.getElementById('btnSaveOldMat').addEventListener('click', function() {
+    let part = document.getElementById('inputPart').value.trim().toUpperCase();
+    let oldMat = document.getElementById('inputOldMat').value.trim();
+    
+    if (invMap && part.length >= 4) {
+        let found = Object.keys(invMap).find(p => p.endsWith(part));
+        if (found) part = found;
+    }
+
+    if(part) {
+        oldMatMap[part] = oldMat;
+        localStorage.setItem('gwangji_oldMatMap', JSON.stringify(oldMatMap));
+        
+        let status = document.getElementById('oldMatStatus');
+        status.style.display = 'block';
+        status.innerText = `Đã lưu: ${part} -> ${oldMat}`;
+        setTimeout(() => status.style.display = 'none', 3000);
+        
+        document.getElementById('inputPart').value = "";
+        document.getElementById('inputOldMat').value = "";
+        if(urgentItems.length > 0) renderUrgentList();
+    }
+});
+
+document.getElementById('fileInv').addEventListener('change', function(e) {
+    if (!e.target.files[0]) return;
+    let reader = new FileReader();
+    reader.onload = function(evt) {
+        let data = new Uint8Array(evt.target.result);
+        let workbook = XLSX.read(data, {type: 'array'});
+        let rawData = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]]);
+        
+        let tempMap = {};
+        rawData.forEach(row => {
+            let prod = String(row['Product'] || '').trim().toUpperCase();
+            if (!prod) return;
+            if (!tempMap[prod]) tempMap[prod] = { desc: row['Product Short Description'] || '', items: [] };
+            
+            let binKey = String(row['Storage Bin'] || '').trim();
+            let qty = Number(row['Quantity'] || 0);
+            
+            let existingBin = tempMap[prod].items.find(b => b.bin === binKey);
+            if (existingBin) existingBin.qty += qty;
+            else tempMap[prod].items.push({ bin: binKey, qty: qty });
+        });
+        
+        Object.keys(tempMap).forEach(prod => {
+            tempMap[prod].items.sort((a, b) => b.bin.localeCompare(a.bin));
+        });
+
+        try {
+            localStorage.setItem('gwangji_invMap', JSON.stringify(tempMap));
+            invMap = tempMap;
+            updateInvUI();
+        } catch(err) {
+            alert("File lớn chỉ lưu tạm thời cho ca làm việc này.");
+            invMap = tempMap;
+            updateInvUI();
+        }
+    };
+    reader.readAsArrayBuffer(e.target.files[0]);
+});
+
+// ==========================================
+// 4. LOGIC TAB SOẠN GẤP (THỦ CÔNG)
+// ==========================================
+function addUrgentItem() {
+    let partInput = document.getElementById('urgPart').value.trim().toUpperCase();
+    let qty = parseInt(document.getElementById('urgQty').value) || 0;
+    
+    if(!partInput || qty <= 0) { alert("Nhập Part và Số Lượng hợp lệ!"); return; }
+
+    let fullPart = partInput;
+    if (invMap) {
+        let found = Object.keys(invMap).find(p => p.endsWith(partInput));
+        if (found) fullPart = found;
+    }
+
+    let invInfo = invMap ? invMap[fullPart] : null;
+    let desc = "Không tìm thấy trong Tồn Kho";
+    let binsList = [];
+    let primaryBin = "0";
+
+    if (invInfo) {
+        desc = invInfo.desc;
+        binsList = invInfo.items;
+        if (binsList.length > 0) primaryBin = binsList[0].bin;
+    }
+
+    let upperDesc = desc.toUpperCase();
+    let priority = 2;
+    if (upperDesc.includes('CARTON') || upperDesc.includes('CTN')) priority = 1;
+    else if (upperDesc.includes('BAG')) priority = 3;
+
+    urgentItems.push({
+        id: Date.now(), part: fullPart, qty: qty, desc: desc,
+        bins: binsList, primaryBin: primaryBin, priority: priority, checked: false
+    });
+
+    document.getElementById('urgPart').value = "";
+    document.getElementById('urgQty').value = "";
+    document.getElementById('urgPart').focus();
+    renderUrgentList();
+}
+
+function toggleUrgent(id) {
+    let item = urgentItems.find(i => i.id === id);
+    if(item) { item.checked = !item.checked; renderUrgentList(); }
+}
+
+function renderUrgentList() {
+    urgentItems.sort((a, b) => {
+        if (a.checked !== b.checked) return a.checked ? 1 : -1;
+        if (a.primaryBin !== b.primaryBin) return b.primaryBin.localeCompare(a.primaryBin);
+        return a.priority - b.priority;
+    });
+
+    let html = "";
+    urgentItems.forEach(item => {
+        let dimClass = item.checked ? "dimmed" : "";
+        let checkedAttr = item.checked ? "checked" : "";
+        
+        let binsHtml = "";
+        if (item.bins.length > 0) {
+            item.bins.forEach(b => { binsHtml += `<tr><td style="width:75%">${b.bin}</td><td style="text-align:right">${b.qty}</td></tr>`; });
+        } else {
+            binsHtml = "<tr><td colspan='2'>N/A</td></tr>";
+        }
+
+        let oldMatValue = oldMatMap[item.part] ? `Old Mat No: ${oldMatMap[item.part]}` : "";
+        let oldMatHtml = oldMatValue ? `<div class="urg-oldmat">${oldMatValue}</div>` : "";
+
+        html += `
+        <div class="urgent-card ${dimClass}">
+            <label class="urg-checkbox"><input type="checkbox" ${checkedAttr} onchange="toggleUrgent(${item.id})"></label>
+            <div class="urg-header">
+                <div style="display:flex; flex-direction:column;">
+                    <div class="urg-part">${item.part}</div>
+                    ${oldMatHtml}
+                </div>
+                <div class="urg-qty">${item.qty} EA</div>
+            </div>
+            <div class="urg-desc">${item.desc}</div>
+            <div>
+                <div style="font-size:10px; font-weight:700; color:#8E8E93; margin-bottom:2px;">STOCK:</div>
+                <table class="urg-table"><tbody>${binsHtml}</tbody></table>
+            </div>
+        </div>`;
+    });
+    document.getElementById('urgentListContainer').innerHTML = html;
+}
+
+document.getElementById('urgQty').addEventListener('keypress', e => { if (e.key === 'Enter') addUrgentItem(); });
+document.getElementById('urgPart').addEventListener('keypress', e => { if (e.key === 'Enter') document.getElementById('urgQty').focus(); });
+
+
+// ==========================================
+// 5. LOGIC TAB SOẠN PO (PREVIEW & PRINT/PDF)
+// ==========================================
+document.getElementById('filePo').addEventListener('change', function(e) {
+    if (!e.target.files[0]) return;
+    if (!invMap) {
+        alert("Vui lòng nạp File Tồn Kho ở Menu Dữ Liệu trước!");
+        document.getElementById('filePo').value = "";
+        return;
+    }
+    
+    let reader = new FileReader();
+    reader.onload = function(evt) {
+        let data = new Uint8Array(evt.target.result);
+        let workbook = XLSX.read(data, {type: 'array'});
+        let firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+        let rawRows = XLSX.utils.sheet_to_json(firstSheet, {header: 1});
+        
+        let headerIdx = 0; 
+        for(let i=0; i < Math.min(20, rawRows.length); i++) {
+            if(rawRows[i] && rawRows[i].some(cell => String(cell).includes('PO #'))) { headerIdx = i; break; }
+        }
+        
+        poDataTemp = XLSX.utils.sheet_to_json(firstSheet, {range: headerIdx});
+        
+        // Show Preview
+        let tbody = document.getElementById('previewBody');
+        tbody.innerHTML = "";
+        let previewCount = Math.min(poDataTemp.length, 5); // Hiện 5 dòng đầu
+        
+        for(let i=0; i<previewCount; i++) {
+            let row = poDataTemp[i];
+            let keys = Object.keys(row);
+            let poKey = keys.find(k => k.includes('PO #') || k.toLowerCase().includes('po'));
+            let partKey = keys.find(k => k.includes('Part') || k.toLowerCase().includes('nguyên vật liệu'));
+            let qtyKey = keys.find(k => k.includes('Quantity') || k.includes('Số lượng') || k.includes('phát'));
+            
+            if(poKey && partKey) {
+                let po = String(row[poKey] || '').replace(/\.0$/, '');
+                let part = String(row[partKey] || '');
+                let qty = String(row[qtyKey] || '');
+                tbody.innerHTML += `<tr><td>${po}</td><td>${part}</td><td>${qty}</td></tr>`;
+            }
+        }
+        
+        document.getElementById('statusPo').innerText = "Đã nạp ✓";
+        document.getElementById('statusPo').classList.add('ready');
+        document.getElementById('previewBox').style.display = "block";
+        document.getElementById('actionButtons').style.display = "none";
+    };
+    reader.readAsArrayBuffer(e.target.files[0]);
+});
+
+function cancelProcessPO() {
+    poDataTemp = null;
+    document.getElementById('filePo').value = "";
+    document.getElementById('previewBox').style.display = "none";
+    document.getElementById('statusPo').innerText = "Trống";
+    document.getElementById('statusPo').classList.remove('ready');
+}
+
+function confirmProcessPO() {
+    document.getElementById('previewBox').style.display = "none";
+    
+    // Gom PO Logbook
+    let poGrouped = {};
+    poDataTemp.forEach(row => {
+        let keys = Object.keys(row);
+        let poKey = keys.find(k => k.includes('PO #') || k.toLowerCase().includes('po'));
+        let partKey = keys.find(k => k.includes('Part') || k.toLowerCase().includes('nguyên vật liệu'));
+        let qtyKey = keys.find(k => k.includes('Quantity') || k.includes('Số lượng') || k.includes('phát'));
+        
+        if (!poKey || !partKey) return;
+        let po = String(row[poKey] || '').trim().replace(/\.0$/, '');
+        let part = String(row[partKey] || '').trim().toUpperCase();
+        let qty = Number(row[qtyKey] || 0);
+        
+        if (!po || !part || po === 'undefined' || po === 'PO #') return;
+        
+        let mapKey = po + "_" + part;
+        if (!poGrouped[mapKey]) poGrouped[mapKey] = { po: po, part: part, qty: 0 };
+        poGrouped[mapKey].qty += qty;
+    });
+
+    let processedList = [];
+    Object.values(poGrouped).forEach(item => {
+        let invInfo = invMap[item.part];
+        let binsList = [];
+        let primaryBin = "0";
+        let desc = "Không tìm thấy trong Tồn Kho";
+        
+        if (invInfo) {
+            desc = invInfo.desc;
+            binsList = invInfo.items;
+            if (binsList.length > 0) primaryBin = binsList[0].bin;
+        }
+        
+        let upperDesc = desc.toUpperCase();
+        let priority = 2;
+        if (upperDesc.includes('CARTON') || upperDesc.includes('CTN')) priority = 1;
+        else if (upperDesc.includes('BAG')) priority = 3;
+        
+        processedList.push({
+            po: item.po, product: item.part, quantity: item.qty, desc: desc,
+            bins: binsList, primaryBin: primaryBin, priority: priority
+        });
+    });
+
+    processedList.sort((a, b) => {
+        if (a.po !== b.po) return a.po.localeCompare(b.po);
+        if (a.primaryBin !== b.primaryBin) return b.primaryBin.localeCompare(a.primaryBin);
+        return a.priority - b.priority;
+    });
+
+    let groupedByPo = {};
+    processedList.forEach(item => {
+        if (!groupedByPo[item.po]) groupedByPo[item.po] = [];
+        groupedByPo[item.po].push(item);
+    });
+
+    let printHTML = "";
+    Object.keys(groupedByPo).forEach(po => {
+        let items = groupedByPo[po];
+        let itemCount = items.length;
+        let gridClass = itemCount > 6 ? "grid-container-3" : "grid-container-2";
+        
+        printHTML += `<div class="page">`;
+        printHTML += `<div class="header-title">PO: ${po} (Tổng số Part: ${itemCount})</div>`;
+        printHTML += `<div class="${gridClass}">`;
+        
+        items.forEach(row => {
+            let binsRows = "";
+            if (row.bins.length > 0) {
+                row.bins.forEach(b => { binsRows += `<tr><td class="col-bin">${b.bin}</td><td class="col-qty">${b.qty}</td></tr>`; });
+            } else {
+                binsRows = '<tr><td colspan="2">N/A</td></tr>';
+            }
+            
+            let oldMatValue = oldMatMap[row.product] ? `Old Mat No: ${oldMatMap[row.product]}` : "";
+            let oldMatHtml = oldMatValue ? `<div class="old-mat">${oldMatValue}</div>` : "";
+            
+            printHTML += `
+            <div class="label-card">
+                <div class="po-line">PO: ${row.po}</div>
+                <div class="row-top">
+                    <div class="part-info">
+                        <div class="part-num">${row.product}</div>
+                        ${oldMatHtml}
+                    </div>
+                    <div class="qty-val">${row.quantity} EA</div>
+                </div>
+                <div class="desc-box">${row.desc}</div>
+                <div class="bins-section">
+                    <div class="bins-title">STOCK:</div>
+                    <table class="bins-table">
+                        <thead><tr><th class="col-bin">BIN</th><th class="col-qty">QTY</th></tr></thead>
+                        <tbody>${binsRows}</tbody>
+                    </table>
+                </div>
+            </div>`;
+        });
+        printHTML += `</div></div>`;
+    });
+
+    document.getElementById('printContent').innerHTML = printHTML;
+    document.getElementById('actionButtons').style.display = "flex";
+}
+
+// ==========================================
+// 6. XUẤT FILE PDF QUA HTML2PDF
+// ==========================================
+function downloadPDF() {
+    const element = document.getElementById('printContent');
+    const opt = {
+        margin:       [4, 4, 4, 4], // mm
+        filename:     'Phieu_Soan_Hang_Logbook.pdf',
+        image:        { type: 'jpeg', quality: 1.0 },
+        html2canvas:  { scale: 2, useCORS: true },
+        jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+    };
+    
+    // Hiển thị tạm để html2pdf chụp ảnh
+    document.getElementById('printAreaWrapper').style.display = 'block';
+    
+    html2pdf().set(opt).from(element).save().then(() => {
+        // Ẩn đi sau khi chụp xong
+        document.getElementById('printAreaWrapper').style.display = 'none';
+    });
+}
+</script>
+
+</body>
+</html>
